@@ -73,8 +73,11 @@
                         <polyline points="17 21 17 13 7 13 7 21"/>
                         <polyline points="7 3 7 8 15 8"/>
                     </svg>
-                    <span>Có <strong id="savedCodeCount">0</strong> mã đã lưu từ lần trước</span>
-                    <button id="btnClearSaved" class="btn-clear-saved" title="Xóa lịch sử">✕</button>
+                    <span class="saved-data-text"><span>Có <strong id="savedCodeCount">0</strong> mã đã lưu từ lần trước</span><span id="savedLastFile" class="saved-last-file"></span></span>
+                    <div class="saved-data-actions">
+                        <button id="btnRestoreLast" class="btn-restore-last hidden" title="Mở lại bảng của lần import gần nhất">Mở lại danh sách lần trước</button>
+                        <button id="btnClearSaved" class="btn-clear-saved" title="Xóa toàn bộ lịch sử và ghi chú">Xóa</button>
+                    </div>
                 </div>
 
                 <div id="dropZone" class="drop-zone">

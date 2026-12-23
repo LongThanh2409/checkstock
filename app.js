@@ -8,7 +8,8 @@
 // =============================================
 const STORAGE_KEYS = {
     KNOWN_CODES: 'checkstock_known_codes',
-    IMPORT_HISTORY: 'checkstock_import_history'
+    IMPORT_HISTORY: 'checkstock_import_history',
+    LAST_FILE: 'checkstock_last_file'
 };
 
 const NOTE_STATUS = {
@@ -94,6 +95,8 @@ const notesCountEl = document.getElementById('notesCount');
 const savedDataIndicator = document.getElementById('savedDataIndicator');
 const savedCodeCount = document.getElementById('savedCodeCount');
 const btnClearSaved = document.getElementById('btnClearSaved');
+const btnRestoreLast = document.getElementById('btnRestoreLast');
+const savedLastFile = document.getElementById('savedLastFile');
 
 // =============================================
 // --- Init ---
@@ -112,6 +115,7 @@ function init() {
     setupNotesPanel();
     setupImportSummary();
     setupNM2Upload();
+    setupRestoreLast();
     updateSavedDataIndicator();
     updateNotesCount();
 }
@@ -152,6 +156,7 @@ function clearAllStorage() {
     lastImportDiff = null;
     localStorage.removeItem(STORAGE_KEYS.KNOWN_CODES);
     localStorage.removeItem(STORAGE_KEYS.IMPORT_HISTORY);
+    localStorage.removeItem(STORAGE_KEYS.LAST_FILE);
     updateSavedDataIndicator();
     updateNotesCount();
     if (!mainContent.classList.contains('hidden')) {
@@ -168,6 +173,72 @@ function updateSavedDataIndicator() {
     } else {
         savedDataIndicator.classList.add('hidden');
     }
+
+    const lastFile = loadLastFile();
+    if (lastFile) {
+        const timeStr = new Date(lastFile.timestamp).toLocaleString('vi-VN', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+        savedLastFile.textContent = `Lần gần nhất: ${lastFile.filename} — ${timeStr}`;
+        btnRestoreLast.classList.remove('hidden');
+    } else {
+        savedLastFile.textContent = '';
+        btnRestoreLast.classList.add('hidden');
+    }
+}
+
+// =============================================
+// --- Last File (re-open previous list) ---
+// =============================================
+function saveLastFile(filename, rows) {
+    try {
+        localStorage.setItem(STORAGE_KEYS.LAST_FILE, JSON.stringify({
+            filename,
+            timestamp: new Date().toISOString(),
+            rows
+        }));
+        return true;
+    } catch (err) {
+        console.warn('Failed to save last file:', err);
+        localStorage.removeItem(STORAGE_KEYS.LAST_FILE);
+        return false;
+    }
+}
+
+function loadLastFile() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEYS.LAST_FILE);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !Array.isArray(data.rows)) return null;
+        return data;
+    } catch (err) {
+        console.warn('Failed to load last file:', err);
+        return null;
+    }
+}
+
+function setupRestoreLast() {
+    btnRestoreLast.addEventListener('click', () => {
+        const lastFile = loadLastFile();
+        if (!lastFile) {
+            showToast('Không tìm thấy dữ liệu lần trước', 'error');
+            updateSavedDataIndicator();
+            return;
+        }
+
+        rawData = lastFile.rows;
+        fileNameEl.textContent = lastFile.filename;
+        importSummary.classList.add('hidden');
+
+        // Re-open only: not counted as a new import
+        processData();
+        importCountBadge.textContent = `Import #${importHistory.length}`;
+        showMainContent();
+
+        showToast(`Đã mở lại ${rawData.length} sản phẩm từ "${lastFile.filename}"`, 'success');
+    });
 }
 
 function updateNotesCount() {
@@ -238,6 +309,9 @@ function handleFile(file) {
             if (importHistory.length > 50) importHistory.pop();
             saveToStorage();
 
+            // Keep this file's rows so the list can be re-opened later
+            const lastFileSaved = saveLastFile(file.name, rawData);
+
             // Update import count badge
             importCountBadge.textContent = `Import #${importHistory.length}`;
 
@@ -248,7 +322,11 @@ function handleFile(file) {
                 showImportSummary(diff);
             }
 
-            showToast(`Đã tải ${rawData.length} sản phẩm thành công!`, 'success');
+            if (lastFileSaved) {
+                showToast(`Đã tải ${rawData.length} sản phẩm thành công!`, 'success');
+            } else {
+                showToast(`Đã tải ${rawData.length} sản phẩm, nhưng file quá lớn nên không lưu được để mở lại lần sau`, 'error');
+            }
         } catch (err) {
             console.error(err);
             showToast('Lỗi đọc file. Vui lòng kiểm tra định dạng.', 'error');
