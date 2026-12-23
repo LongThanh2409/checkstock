@@ -181,6 +181,12 @@ function updateSavedDataIndicator() {
             hour: '2-digit', minute: '2-digit'
         });
         savedLastFile.textContent = `Lần gần nhất: ${lastFile.filename} — ${timeStr}`;
+        btnRestoreLast.textContent = 'Mở lại danh sách lần trước';
+        btnRestoreLast.classList.remove('hidden');
+    } else if (count > 0) {
+        // Data imported before the file itself was saved: rebuild from saved codes
+        savedLastFile.textContent = '';
+        btnRestoreLast.textContent = 'Xem các mã đã lưu';
         btnRestoreLast.classList.remove('hidden');
     } else {
         savedLastFile.textContent = '';
@@ -219,17 +225,34 @@ function loadLastFile() {
     }
 }
 
+// Rows in the same shape as an imported sheet, from each code's last saved values
+function buildRowsFromKnownCodes() {
+    return Object.entries(knownCodes).map(([material, c]) => ({
+        'Material': material,
+        'Material Name': c.name || '',
+        'Order Qty.': c.lastOrderQty || 0,
+        'Stock Qty.': c.lastStockQty || 0,
+        'Unit': c.unit || ''
+    }));
+}
+
 function setupRestoreLast() {
     btnRestoreLast.addEventListener('click', () => {
         const lastFile = loadLastFile();
-        if (!lastFile) {
+        let label;
+        if (lastFile) {
+            rawData = lastFile.rows;
+            label = lastFile.filename;
+        } else if (Object.keys(knownCodes).length > 0) {
+            rawData = buildRowsFromKnownCodes();
+            label = 'Các mã đã lưu';
+        } else {
             showToast('Không tìm thấy dữ liệu lần trước', 'error');
             updateSavedDataIndicator();
             return;
         }
 
-        rawData = lastFile.rows;
-        fileNameEl.textContent = lastFile.filename;
+        fileNameEl.textContent = label;
         importSummary.classList.add('hidden');
 
         // Re-open only: not counted as a new import
@@ -237,7 +260,7 @@ function setupRestoreLast() {
         importCountBadge.textContent = `Import #${importHistory.length}`;
         showMainContent();
 
-        showToast(`Đã mở lại ${rawData.length} sản phẩm từ "${lastFile.filename}"`, 'success');
+        showToast(`Đã mở lại ${rawData.length} sản phẩm từ "${label}"`, 'success');
     });
 }
 
