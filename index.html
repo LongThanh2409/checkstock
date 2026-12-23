@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CheckStock Pro — Kiểm tra tồn kho thông minh</title>
+    <meta name="description" content="Công cụ kiểm tra tồn kho, so sánh đơn hàng với số lượng tồn kho, cảnh báo thiếu hàng.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Animated background -->
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-glow bg-glow-3"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                        <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1>CheckStock <span class="pro-badge">PRO</span></h1>
+                    <p class="subtitle">Kiểm tra tồn kho thông minh</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <input type="file" id="nm2FileInput" accept=".xlsx, .xls" class="hidden" style="display: none;">
+                <button id="btnUploadNM2" class="btn btn-outline" title="Tải file tồn kho NM2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    Kho NM2
+                </button>
+                <button id="btnNotesPanel" class="btn btn-outline" title="Quản lý ghi chú">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    Notes <span id="notesCount" class="header-badge">0</span>
+                </button>
+                <button id="btnExport" class="btn btn-outline" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Xuất CSV
+                </button>
+            </div>
+        </header>
+
+        <!-- Upload Section -->
+        <section id="uploadSection" class="upload-section">
+            <div class="upload-wrapper">
+                <!-- Saved Data Indicator -->
+                <div id="savedDataIndicator" class="saved-data-indicator hidden">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/>
+                        <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span>Có <strong id="savedCodeCount">0</strong> mã đã lưu từ lần trước</span>
+                    <button id="btnClearSaved" class="btn-clear-saved" title="Xóa lịch sử">✕</button>
+                </div>
+
+                <div id="dropZone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <div class="upload-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="12" y1="18" x2="12" y2="12"/>
+                                <polyline points="9 15 12 12 15 15"/>
+                            </svg>
+                        </div>
+                        <h2>Kéo thả file Excel vào đây</h2>
+                        <p>hoặc <span class="link-text">nhấn để chọn file</span></p>
+                        <p class="file-hint">Hỗ trợ .xlsx, .xls — Dữ liệu sẽ được tích lũy qua các lần import</p>
+                    </div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Content (hidden until data loaded) -->
+        <main id="mainContent" class="main-content hidden">
+
+            <!-- Import Summary Banner -->
+            <section id="importSummary" class="import-summary hidden">
+                <div class="import-summary-header">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                    <span>Tổng hợp thay đổi</span>
+                    <button id="btnDismissSummary" class="btn-dismiss">✕</button>
+                </div>
+                <div class="import-summary-cards">
+                    <div class="summary-card summary-new">
+                        <span class="summary-value" id="summaryNew">0</span>
+                        <span class="summary-label">🆕 Mã mới</span>
+                    </div>
+                    <div class="summary-card summary-missing">
+                        <span class="summary-value" id="summaryMissing">0</span>
+                        <span class="summary-label">👻 Không có trong file</span>
+                    </div>
+                    <div class="summary-card summary-changed">
+                        <span class="summary-value" id="summaryChanged">0</span>
+                        <span class="summary-label">⚡ Thay đổi SL</span>
+                    </div>
+                    <div class="summary-card summary-noted">
+                        <span class="summary-value" id="summaryNoted">0</span>
+                        <span class="summary-label">📝 Đã note</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Controls Bar -->
+            <section class="controls-bar">
+                <div class="threshold-control">
+                    <label for="thresholdInput">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                        Ngưỡng chênh lệch
+                    </label>
+                    <div class="threshold-input-group">
+                        <input type="number" id="thresholdInput" value="100" min="0" step="10" placeholder="100">
+                        <span class="unit-label">đơn vị</span>
+                    </div>
+                    <p class="threshold-hint">Mã có (Stock - Order) ≤ ngưỡng sẽ được cảnh báo</p>
+                </div>
+
+                <div class="search-control">
+                    <div class="search-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input type="text" id="searchInput" placeholder="Tìm mã hoặc tên sản phẩm...">
+                    </div>
+                </div>
+
+                <div class="filter-control">
+                    <button class="filter-btn active" data-filter="all" id="filterAll">
+                        Tất cả <span class="count" id="countAll">0</span>
+                    </button>
+                    <button class="filter-btn" data-filter="critical" id="filterCritical">
+                        <span class="dot dot-critical"></span>Thiếu hàng <span class="count" id="countCritical">0</span>
+                    </button>
+                    <button class="filter-btn" data-filter="warning" id="filterWarning">
+                        <span class="dot dot-warning"></span>Cảnh báo <span class="count" id="countWarning">0</span>
+                    </button>
+                    <button class="filter-btn" data-filter="safe" id="filterSafe">
+                        <span class="dot dot-safe"></span>An toàn <span class="count" id="countSafe">0</span>
+                    </button>
+                    <div class="filter-divider"></div>
+                    <button class="filter-btn" data-filter="new" id="filterNew">
+                        <span class="dot dot-new"></span>Mới <span class="count" id="countNew">0</span>
+                    </button>
+                    <button class="filter-btn" data-filter="noted" id="filterNoted">
+                        <span class="dot dot-noted"></span>Đã note <span class="count" id="countNoted">0</span>
+                    </button>
+                    <button class="filter-btn" data-filter="not-in-file" id="filterNotInFile">
+                        <span class="dot dot-ghost"></span>Không có trong file <span class="count" id="countNotInFile">0</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Dashboard Cards -->
+            <section class="dashboard">
+                <div class="card card-total" id="cardTotal">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+                        </svg>
+                    </div>
+                    <div class="card-info">
+                        <span class="card-value" id="totalItems">0</span>
+                        <span class="card-label">Tổng sản phẩm</span>
+                    </div>
+                </div>
+                <div class="card card-safe" id="cardSafe">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
+                    </div>
+                    <div class="card-info">
+                        <span class="card-value" id="safeItems">0</span>
+                        <span class="card-label">An toàn</span>
+                    </div>
+                </div>
+                <div class="card card-warning" id="cardWarning">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                            <line x1="12" y1="9" x2="12" y2="13"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </div>
+                    <div class="card-info">
+                        <span class="card-value" id="warningItems">0</span>
+                        <span class="card-label">Cảnh báo</span>
+                    </div>
+                </div>
+                <div class="card card-critical" id="cardCritical">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="15" y1="9" x2="9" y2="15"/>
+                            <line x1="9" y1="9" x2="15" y2="15"/>
+                        </svg>
+                    </div>
+                    <div class="card-info">
+                        <span class="card-value" id="criticalItems">0</span>
+                        <span class="card-label">Thiếu hàng</span>
+                    </div>
+                </div>
+                <div class="card card-coverage" id="cardCoverage">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                        </svg>
+                    </div>
+                    <div class="card-info">
+                        <span class="card-value" id="avgCoverage">0x</span>
+                        <span class="card-label">TB lần đáp ứng</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- File info bar -->
+            <div class="file-info-bar">
+                <div class="file-info-left">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                    <span id="fileName">—</span>
+                    <span class="file-import-count" id="importCountBadge" title="Số lần import"></span>
+                </div>
+                <div class="file-info-right">
+                    <button id="btnChangeFile" class="btn-link">Đổi file khác</button>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <section class="table-container">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th class="th-sortable" data-sort="index">#</th>
+                            <th class="th-sortable" data-sort="material">Mã SP</th>
+                            <th class="th-sortable" data-sort="name">Tên sản phẩm</th>
+                            <th class="th-sortable" data-sort="order">Đặt hàng</th>
+                            <th class="th-sortable" data-sort="stock">Tồn kho</th>
+                            <th class="th-sortable" data-sort="diff">Chênh lệch</th>
+                            <th class="th-sortable" data-sort="coverage">Đáp ứng</th>
+                            <th class="th-sortable" data-sort="usage">% Sử dụng</th>
+                            <th>Trạng thái</th>
+                            <th class="th-note">Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                    </tbody>
+                </table>
+                <div id="emptyState" class="empty-state hidden">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        <line x1="8" y1="11" x2="14" y2="11"/>
+                    </svg>
+                    <p>Không tìm thấy sản phẩm nào phù hợp</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>CheckStock Pro &copy; 2026 — Công cụ kiểm tra tồn kho thông minh</p>
+        </footer>
+    </div>
+
+    <!-- Note Modal -->
+    <div id="noteModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                    Ghi chú
+                </h3>
+                <button id="btnNoteClose" class="btn-dismiss">✕</button>
+            </div>
+            <div class="modal-code-info">
+                <span class="modal-material" id="noteModalCode">—</span>
+                <span class="modal-name" id="noteModalName">—</span>
+            </div>
+            <div class="note-status-selector">
+                <button class="note-status-btn" data-note-status="unnoted">
+                    <span class="note-icon-display">⬜</span> Chưa note
+                </button>
+                <button class="note-status-btn" data-note-status="noted-missing">
+                    <span class="note-icon-display">🔴</span> Thiếu — Đã note
+                </button>
+                <button class="note-status-btn" data-note-status="suspected">
+                    <span class="note-icon-display">🟡</span> Nghi ngờ — Cần kiểm
+                </button>
+            </div>
+            <textarea id="noteTextarea" class="note-textarea" placeholder="Nhập ghi chú tự do..." rows="3"></textarea>
+            <div class="modal-actions">
+                <button id="btnNoteSave" class="btn btn-primary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/>
+                        <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    Lưu
+                </button>
+                <button id="btnNoteCancel" class="btn btn-outline">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes Panel (Sidebar) -->
+    <div id="notesPanelOverlay" class="panel-overlay hidden"></div>
+    <aside id="notesPanel" class="notes-panel hidden">
+        <div class="notes-panel-header">
+            <h3>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                Quản lý Notes
+            </h3>
+            <button id="btnClosePanel" class="btn-dismiss">✕</button>
+        </div>
+        <div class="notes-tab-bar">
+            <button class="notes-tab active" data-tab="noted">📝 Đã note</button>
+            <button class="notes-tab" data-tab="history">📂 Lịch sử import</button>
+        </div>
+        <div class="notes-panel-body">
+            <div id="notedListTab" class="tab-content">
+                <div id="notedList" class="noted-list"></div>
+                <div id="notedEmpty" class="noted-empty">
+                    <p>Chưa có mã nào được note</p>
+                    <p class="noted-empty-hint">Click vào biểu tượng ghi chú trên bảng để bắt đầu</p>
+                </div>
+            </div>
+            <div id="historyTab" class="tab-content hidden">
+                <div id="importHistoryList" class="import-history-list"></div>
+                <div id="historyEmpty" class="noted-empty">
+                    <p>Chưa có lịch sử import</p>
+                </div>
+            </div>
+        </div>
+        <div class="notes-panel-footer">
+            <button id="btnExportNotes" class="btn btn-outline btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Xuất Notes CSV
+            </button>
+            <button id="btnClearHistory" class="btn btn-danger btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+                Xóa toàn bộ lịch sử
+            </button>
+        </div>
+    </aside>
+
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
