@@ -1772,6 +1772,8 @@ body {
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    max-width: min(520px, calc(100vw - 48px));
+    line-height: 1.45;
 }
 
 .toast-show {
@@ -1917,4 +1919,15 @@ body {
     display: inline-block;
     white-space: nowrap;
     opacity: 0.8;
+}
+
+.nm2-hint-low {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--critical);
+    border-color: var(--critical);
+    padding: 2px 7px;
+    opacity: 1;
+    box-shadow: 0 0 0 3px var(--critical-bg);
 }

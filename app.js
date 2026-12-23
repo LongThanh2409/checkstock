@@ -260,13 +260,178 @@ function setupRestoreLast() {
         importCountBadge.textContent = `Import #${importHistory.length}`;
         showMainContent();
 
-        showToast(`Đã mở lại ${rawData.length} sản phẩm từ "${label}"`, 'success');
+        showToast(`Đã mở lại ${rawData.length} sản phẩm từ "${escapeHtml(label)}"`, 'success');
     });
 }
 
 function updateNotesCount() {
     const count = Object.values(knownCodes).filter(c => c.noteStatus && c.noteStatus !== NOTE_STATUS.UNNOTED).length;
     notesCountEl.textContent = count;
+}
+
+// =============================================
+// --- Column Mapping (find columns by name, any position) ---
+// =============================================
+// Each field lists the header names it accepts. Matching ignores case, spaces,
+// dots, dashes and Vietnamese accents, so "Order Qty.", "order qty" and
+// "ORDER_QTY" are the same column. Add a name here to accept a new header.
+const MAIN_COLUMNS = {
+    material: { label: 'Material', required: true, aliases: ['Material', 'Material Code', 'Material Number', 'Mã vật tư', 'Mã SP', 'Mã sản phẩm', 'Mã hàng'] },
+    name: { label: 'Material Name', aliases: ['Material Name', 'Material Description', 'Description', 'Tên sản phẩm', 'Tên vật tư', 'Tên hàng'] },
+    orderQty: { label: 'Order Qty', required: true, aliases: ['Order Qty', 'Order Quantity', 'SL đặt', 'Số lượng đặt', 'Đặt hàng'] },
+    focQty: { label: 'FOC Qty', aliases: ['FOC Qty', 'FOC Quantity', 'FOC', 'Hàng tặng'] },
+    stockQty: { label: 'Stock Qty', required: true, aliases: ['Stock Qty', 'Stock Quantity', 'SL tồn', 'Tồn kho'] },
+    unit: { label: 'Unit', multiple: true, aliases: ['Alternative Unit of Measure', 'Base Unit of Measure', 'Unit of Measure', 'Unit', 'UoM', 'Đơn vị', 'ĐVT'] }
+};
+
+const NM2_COLUMNS = {
+    material: { label: 'Material', required: true, aliases: MAIN_COLUMNS.material.aliases },
+    unrestricted: { label: 'Unrestricted', required: true, aliases: ['Unrestricted', 'Unrestricted Stock', 'Unrestricted Use', 'Tồn khả dụng'] }
+};
+
+const HEADER_SCAN_ROWS = 30;
+
+// NM2 stock below this (KG) is highlighted in red
+const NM2_LOW_STOCK_KG = 30; // header row may sit below title rows
+
+function normalizeHeader(text) {
+    return String(text ?? '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+}
+
+// Numbers may arrive as text: "1,234", "1.234.567", "1.234,5", " 12 "
+function parseNumber(value) {
+    if (typeof value === 'number') return isFinite(value) ? value : 0;
+    let str = String(value ?? '').replace(/\s/g, '');
+    if (!str) return 0;
+    const lastDot = str.lastIndexOf('.');
+    const lastComma = str.lastIndexOf(',');
+    if (lastDot !== -1 && lastComma !== -1) {
+        // Whichever comes last is the decimal separator
+        str = lastComma > lastDot
+            ? str.replace(/\./g, '').replace(',', '.')
+            : str.replace(/,/g, '');
+    } else if (lastComma !== -1) {
+        str = /^-?\d{1,3}(,\d{3})+$/.test(str) ? str.replace(/,/g, '') : str.replace(',', '.');
+    } else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(str)) {
+        str = str.replace(/\./g, '');
+    }
+    const num = parseFloat(str);
+    return isFinite(num) ? num : 0;
+}
+
+// Map field -> column index (or list of indexes for `multiple` fields)
+function matchColumns(headerRow, columns) {
+    const normalized = headerRow.map(normalizeHeader);
+    const found = {};
+    Object.entries(columns).forEach(([field, def]) => {
+        const aliasSet = new Set(def.aliases.map(normalizeHeader));
+        const indexes = [];
+        normalized.forEach((h, i) => { if (h && aliasSet.has(h)) indexes.push(i); });
+        if (indexes.length) found[field] = def.multiple ? indexes : indexes[0];
+    });
+    const missing = Object.entries(columns)
+        .filter(([field, def]) => def.required && found[field] === undefined)
+        .map(([, def]) => def.label);
+    return { found, missing };
+}
+
+// Find the sheet and header row holding all required columns
+function locateTable(workbook, columns) {
+    let best = null;
+    for (const sheetName of workbook.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', blankrows: false });
+        const limit = Math.min(rows.length, HEADER_SCAN_ROWS);
+        for (let r = 0; r < limit; r++) {
+            const { found, missing } = matchColumns(rows[r], columns);
+            if (missing.length === 0) {
+                return { ok: true, rows, headerIndex: r, found };
+            }
+            const score = Object.keys(found).length;
+            if (!best || score > best.score) {
+                best = { score, missing, headers: rows[r].filter(h => String(h).trim() !== '') };
+            }
+        }
+    }
+    const allRequired = Object.values(columns).filter(d => d.required).map(d => d.label);
+    return { ok: false, missing: best ? best.missing : allRequired, headers: best ? best.headers : [] };
+}
+
+function describeMissingColumns(result, extraHint = '') {
+    const missing = result.missing.map(escapeHtml).join(', ');
+    const headers = result.headers.slice(0, 12).map(h => escapeHtml(String(h))).join(', ');
+    return `Thiếu cột: ${missing}.` + (headers ? ` Cột trong file: ${headers}.` : '') + extraHint;
+}
+
+// Read the main order/stock sheet into rows with fixed keys
+function parseMainSheet(workbook) {
+    const table = locateTable(workbook, MAIN_COLUMNS);
+    if (!table.ok) {
+        const looksLikeNM2 = locateTable(workbook, NM2_COLUMNS).ok;
+        const hint = looksLikeNM2 ? ' File này giống file tồn kho NM2, hãy tải bằng nút "Kho NM2".' : '';
+        return { ok: false, message: describeMissingColumns(table, hint) };
+    }
+
+    const { rows, headerIndex, found } = table;
+    // Prefer the unit next to Stock Qty, then next to Order Qty, then any unit column
+    const unitCols = found.unit || [];
+    const unitOrder = [
+        ...unitCols.filter(i => i === found.stockQty + 1),
+        ...unitCols.filter(i => i === found.orderQty + 1),
+        ...unitCols
+    ];
+    const cell = (row, idx) => (idx === undefined ? '' : row[idx]);
+
+    const out = [];
+    for (let r = headerIndex + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const material = String(cell(row, found.material) ?? '').trim();
+        if (!material) continue; // skip blank / total rows
+
+        let unit = '';
+        for (const i of unitOrder) {
+            const v = String(row[i] ?? '').trim();
+            if (v) { unit = v.toUpperCase(); break; }
+        }
+
+        out.push({
+            'Material': material,
+            'Material Name': String(cell(row, found.name) ?? '').trim(),
+            'Order Qty.': parseNumber(cell(row, found.orderQty)),
+            'FOC Qty.': parseNumber(cell(row, found.focQty)),
+            'Stock Qty.': parseNumber(cell(row, found.stockQty)),
+            'Unit': unit
+        });
+    }
+
+    if (out.length === 0) {
+        return { ok: false, message: 'Đã tìm thấy đủ cột nhưng không có dòng dữ liệu nào có mã vật tư.' };
+    }
+    return { ok: true, rows: out };
+}
+
+// Read the NM2 stock sheet into { material: qty }
+function parseNM2Sheet(workbook) {
+    const table = locateTable(workbook, NM2_COLUMNS);
+    if (!table.ok) {
+        const looksLikeMain = locateTable(workbook, MAIN_COLUMNS).ok;
+        const hint = looksLikeMain ? ' File này giống file đặt hàng, hãy kéo thả vào ô import chính.' : '';
+        return { ok: false, message: describeMissingColumns(table, hint) };
+    }
+
+    const { rows, headerIndex, found } = table;
+    const data = {};
+    for (let r = headerIndex + 1; r < rows.length; r++) {
+        const material = String(rows[r][found.material] ?? '').trim();
+        const qty = parseNumber(rows[r][found.unrestricted]);
+        if (material && qty > 0) {
+            data[material] = (data[material] || 0) + qty;
+        }
+    }
+    return { ok: true, data };
 }
 
 // =============================================
@@ -306,16 +471,19 @@ function handleFile(file) {
         return;
     }
 
-    fileNameEl.textContent = file.name;
-
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const json = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-            rawData = json;
+            const parsed = parseMainSheet(workbook);
+            if (!parsed.ok) {
+                showToast(`Không import được "${escapeHtml(file.name)}". ${parsed.message}`, 'error', 9000);
+                fileInput.value = '';
+                return;
+            }
+            rawData = parsed.rows;
+            fileNameEl.textContent = file.name;
 
             const diff = processData();
 
@@ -353,6 +521,7 @@ function handleFile(file) {
         } catch (err) {
             console.error(err);
             showToast('Lỗi đọc file. Vui lòng kiểm tra định dạng.', 'error');
+            fileInput.value = '';
         }
     };
     reader.readAsArrayBuffer(file);
@@ -379,18 +548,15 @@ function setupNM2Upload() {
             try {
                 const data = new Uint8Array(e.target.result);
                 const workbook = XLSX.read(data, { type: 'array' });
-                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                const json = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-                
-                let loaded = 0;
-                json.forEach(row => {
-                    const material = String(row['Material'] || row['Mã vật tư'] || '').trim();
-                    const qty = parseFloat(row['Unrestricted'] || 0);
-                    if (material && qty > 0) {
-                        nm2Data[material] = qty;
-                        loaded++;
-                    }
-                });
+                const parsed = parseNM2Sheet(workbook);
+                if (!parsed.ok) {
+                    showToast(`Không tải được file NM2 "${escapeHtml(file.name)}". ${parsed.message}`, 'error', 9000);
+                    nm2FileInput.value = '';
+                    return;
+                }
+
+                Object.assign(nm2Data, parsed.data);
+                const loaded = Object.keys(parsed.data).length;
 
                 showToast(`Đã tải dữ liệu đối chiếu NM2 (${loaded} mã)`, 'success');
                 renderTable(); // Re-render to show hints
@@ -421,10 +587,10 @@ function processData() {
     const currentItems = rawData.map((row, i) => {
         const material = String(row['Material'] || row['material'] || '').trim();
         const name = row['Material Name'] || row['material name'] || '';
-        const baseOrderQty = parseFloat(row['Order Qty.'] || row['Order Qty'] || 0);
-        const stockQty = parseFloat(row['Stock Qty.'] || row['Stock Qty'] || 0);
-        const unit = findUnit(row);
-        const foc = parseFloat(row['FOC Qty.'] || row['FOC Qty'] || 0);
+        const baseOrderQty = parseNumber(row['Order Qty.'] || row['Order Qty'] || 0);
+        const stockQty = parseNumber(row['Stock Qty.'] || row['Stock Qty'] || 0);
+        const unit = row['Unit'] ? String(row['Unit']).toUpperCase() : findUnit(row);
+        const foc = parseNumber(row['FOC Qty.'] || row['FOC Qty'] || 0);
 
         const orderQty = baseOrderQty + foc;
 
@@ -877,7 +1043,9 @@ function renderTable() {
         let nm2Html = '';
         if (Object.keys(nm2Data).length > 0) {
             const nm2Qty = nm2Data[item.material] || 0;
-            nm2Html = `<span class="nm2-hint" title="Tồn kho NM2">NM2: ${formatNumber(nm2Qty)} KG</span>`;
+            const isLow = nm2Qty < NM2_LOW_STOCK_KG;
+            const title = isLow ? `Tồn kho NM2 dưới ${NM2_LOW_STOCK_KG} KG` : 'Tồn kho NM2';
+            nm2Html = `<span class="nm2-hint${isLow ? ' nm2-hint-low' : ''}" title="${title}">NM2: ${formatNumber(nm2Qty)} KG</span>`;
         }
 
         tr.innerHTML = `
@@ -1347,7 +1515,7 @@ function showMainContent() {
 // =============================================
 // --- Toast Notifications ---
 // =============================================
-function showToast(message, type = 'info') {
+function showToast(message, type = 'info', duration = 3000) {
     const existing = document.querySelector('.toast');
     if (existing) existing.remove();
 
@@ -1371,7 +1539,7 @@ function showToast(message, type = 'info') {
         toast.classList.remove('toast-show');
         toast.classList.add('toast-hide');
         setTimeout(() => toast.remove(), 300);
-    }, 3000);
+    }, duration);
 }
 
 // =============================================
